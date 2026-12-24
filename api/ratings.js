@@ -22,7 +22,7 @@ var auth = require('./_auth');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-password');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
@@ -32,6 +32,37 @@ module.exports = async function handler(req, res) {
   const url = process.env.KV_REST_API_URL;
   const authToken = process.env.KV_REST_API_TOKEN;
   if (!url || !authToken) return res.status(500).json({ ok: false, error: 'KV env vars not set' });
+
+  // ---- private link for the 2026 experience survey (admin only) ----
+  // POST { action: 'survey_link', client } -> { ok, code }. One client keeps one code.
+  if (req.method === 'POST') {
+    try {
+      var body = req.body;
+      if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+      body = body || {};
+      var who = String(body.client || '').trim().slice(0, 200);
+      if (body.action !== 'survey_link' || !who) return res.status(400).json({ ok: false, error: 'missing client' });
+      var send = async function (commands) {
+        var r = await fetch(url + '/pipeline', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + authToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify(commands)
+        });
+        var out = await r.json();
+        if (!r.ok || !Array.isArray(out) || out.some(function (x) { return x.error; })) throw new Error('storage error');
+        return out;
+      };
+      var letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+      var fresh = '';
+      while (fresh.length < 10) fresh += letters[require('crypto').randomInt(letters.length)];
+      // Keeps the existing code if this client already has one.
+      var code = (await send([['HSETNX', 'exp26:clients', who, fresh], ['HGET', 'exp26:clients', who]]))[1].result;
+      await send([['HSET', 'exp26:codes', code, who]]);
+      return res.status(200).json({ ok: true, code: code });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message });
+    }
+  }
 
   try {
     // ---- ratings log ----
