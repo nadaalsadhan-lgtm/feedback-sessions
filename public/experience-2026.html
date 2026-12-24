@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>2026 experience survey | KABi</title>
+<style>
+*{box-sizing:border-box;min-width:0}body{margin:0;color:#000;background:#fff;font:16px/1.55 Poppins,Tahoma,Arial,sans-serif}
+header{background:#3D3185;color:#fff;padding:26px 20px}header>*,main{max-width:1100px;margin:0 auto}h1{font-size:28px;line-height:1.2;margin:0}h2{color:#216AB1;font-size:21px;margin:0 0 12px}
+main{padding:28px 20px 60px}section{margin-bottom:44px}label{font-weight:bold;display:block;margin-bottom:6px}
+input,select{font:inherit;min-height:46px;border:2px solid #9FB4C9;border-radius:12px;padding:6px 12px;background:#fff;color:#000;width:100%;max-width:340px}
+button{font:inherit;font-weight:bold;min-height:46px;border:0;border-radius:23px;padding:6px 22px;background:#216AB1;color:#fff;cursor:pointer}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #1EAFD9;outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.msg{font-weight:bold;min-height:1.6em;margin:10px 0 0}
+#tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}#tot div{border-radius:18px;padding:14px 18px;font-weight:bold}#tot b{display:block;font-size:34px;line-height:1.2}
+#res table{width:100%;border-collapse:collapse;margin-top:16px}th{background:#216AB1;color:#fff;text-align:start}#res th,#res td{padding:10px 12px;vertical-align:top;border-bottom:1px solid #D5DFE9}td.c{white-space:pre-wrap;overflow-wrap:anywhere}
+.tag{display:inline-block;border-radius:14px;padding:2px 12px;font-weight:bold}#prev{border:1px solid #D5DFE9;border-radius:18px;padding:8px;margin-top:16px;max-width:660px}[hidden]{display:none!important}
+@media(max-width:640px){#res thead{display:none}#res tr{display:block;padding:10px 0;border-bottom:2px solid #D5DFE9}#res td{display:block;border:0;padding:3px 0}}
+</style></head><body>
+<header><h1>2026 experience survey</h1></header>
+<main>
+<section><h2>Answers</h2>
+<form id="login" class="row"><div><label for="pw">Admin password</label><input id="pw" type="password" autocomplete="current-password" required></div><button>Show answers</button></form>
+<p id="msg" class="msg" role="status"></p>
+<div id="res" hidden><div id="tot"></div>
+<div class="row"><div><label for="flt">Show</label><select id="flt"><option value="">All answers</option><option value="excellent">Excellent</option><option value="enhance">Needs enhancement</option><option value="unsatisfied">Not satisfied</option></select></div><button id="ref" type="button">Refresh</button><button id="csv" type="button">Download for Excel</button></div>
+<table><thead><tr><th>Company</th><th>Rating</th><th>Feedback</th><th>Date</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section><h2>Prepare a client's email</h2>
+<div class="row"><div><label for="cl">Company name</label><input id="cl" autocomplete="off"></div><button id="cp" type="button" disabled>Copy email</button></div>
+<p id="cmsg" class="msg" role="status">Type the company name, copy, then paste into a new Outlook email.</p>
+<div id="prev"></div></section>
+</main>
+<template id="mail"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:20px 10px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
+  <tr><td style="font-size:0;line-height:0;"><img src="https://feedback-sessions.vercel.app/exp26_header.jpg" width="600" alt="KABi | 2026 → 2027" style="display:block;width:100%;height:auto;border:0;border-radius:24px;font-family:Arial,sans-serif;font-size:24px;line-height:34px;color:#216AB1;"></td></tr>
+  <tr><td align="center" style="padding:28px 12px 20px;color:#3D3185;">
+    <div dir="rtl" style="font-family:Tajawal,Tahoma,Arial,sans-serif;font-size:21px;line-height:32px;font-weight:bold;">قيّموا تجربتكم معنا في 2026</div>
+    <div class="q" style="font-family:Poppins,Arial,sans-serif;font-size:19px;line-height:28px;font-weight:bold;">Rate your 2026 experience</div></td></tr>
+  <tr><td>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#DCEAF7" style="table-layout:fixed;background-color:#DCEAF7;border-radius:46px;"><tr>
+      <td align="center" style="padding:12px 4px 12px 14px;"><a class="en" href="https://feedback-sessions.vercel.app/api/rate?metric=experience_2026&amp;score=excellent&amp;client=CLIENTNAME" style="display:block;color:#216AB1;text-decoration:none;font-family:Poppins,Arial,sans-serif;font-size:17px;line-height:23px;font-weight:bold;">Excellent</a></td>
+      <td width="68" align="center" style="padding:12px 0;"><a href="https://feedback-sessions.vercel.app/api/rate?metric=experience_2026&amp;score=excellent&amp;client=CLIENTNAME"><img src="https://feedback-sessions.vercel.app/exp26_excellent.png" width="64" height="64" alt="" style="display:block;margin:0 auto;border:0;"></a></td>
+      <td dir="rtl" align="center" style="padding:12px 14px 12px 4px;"><a href="https://feedback-sessions.vercel.app/api/rate?metric=experience_2026&amp;score=excellent&amp;client=CLIENTNAME" style="display:block;color:#216AB1;text-decoration:none;font-family:Tajawal,Tahoma,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:bold;">ممتازة</a></td>
+    </tr></table><div style="font-size:0;line-height:12px;height:12px;">&nbsp;</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#D6F1EF" style="table-layout:fixed;background-color:#D6F1EF;border-radius:46px;"><tr>
+      <td align="center" style="padding:12px 4px 12px 14px;"><a class="en" href="https://feedback-sessions.vercel.app/api/rate?metric=experience_2026&amp;score=enhance&amp;client=CLIENTNAME" style="display:block;color:#1A6866;text-decoration:none;font-family:Poppins,Arial,sans-serif;font-size:17px;line-height:23px;font-weight:bold;">Needs enhancement</a></td>
+      <td width="68" align="center" style="padding:12px 0;"><a href="https://feedback-sessions.vercel.app/api/rate?metric=experience_2026&amp;score=enhance&amp;client=CLIENTNAME"><img src="https://feedback-sessions.vercel.app/exp26_enhance.png" width="64" height="64" alt="" style="display:block;margin:0 auto;border:0;"></a></td>
+      <td dir="rtl" align="center" style="padding:12px 14px 12px 4px;"><a href="https://feedback-sessions.vercel.app/api/rate?metric=experience_2026&amp;score=enhance&amp;client=CLIENTNAME" style="display:block;color:#1A6866;text-decoration:none;font-family:Tajawal,Tahoma,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:bold;">تحتاج إلى تحسين</a></td>
+    </tr></table><div style="font-size:0;line-height:12px;height:12px;">&nbsp;</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#E6E1F3" style="table-layout:fixed;background-color:#E6E1F3;border-radius:46px;"><tr>
+      <td align="center" style="padding:12px 4px 12px 14px;"><a class="en" href="https://feedback-sessions.vercel.app/api/rate?metric=experience_2026&amp;score=unsatisfied&amp;client=CLIENTNAME" style="display:block;color:#3D3185;text-decoration:none;font-family:Poppins,Arial,sans-serif;font-size:17px;line-height:23px;font-weight:bold;">Not satisfied</a></td>
+      <td width="68" align="center" style="padding:12px 0;"><a href="https://feedback-sessions.vercel.app/api/rate?metric=experience_2026&amp;score=unsatisfied&amp;client=CLIENTNAME"><img src="https://feedback-sessions.vercel.app/exp26_unsatisfied.png" width="64" height="64" alt="" style="display:block;margin:0 auto;border:0;"></a></td>
+      <td dir="rtl" align="center" style="padding:12px 14px 12px 4px;"><a href="https://feedback-sessions.vercel.app/api/rate?metric=experience_2026&amp;score=unsatisfied&amp;client=CLIENTNAME" style="display:block;color:#3D3185;text-decoration:none;font-family:Tajawal,Tahoma,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:bold;">غير راضٍ</a></td>
+    </tr></table><div style="font-size:0;line-height:12px;height:12px;">&nbsp;</div></td></tr>
+</table></td></tr></table></template>
+<script>{
+const $=i=>document.getElementById(i),N={excellent:['Excellent','#216AB1','#DCEAF7'],enhance:['Needs enhancement','#1A6866','#D6F1EF'],unsatisfied:['Not satisfied','#3D3185','#E6E1F3']};
+let pw='',data=[];
+const when=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})};
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const shown=()=>data.filter(r=>!$('flt').value||r.score===$('flt').value);
+function draw(){
+  $('tot').replaceChildren(...Object.entries(N).map(([k,[n,c,b]])=>{const d=el('div');d.style.cssText=`color:${c};background:${b}`;d.append(el('b',data.filter(r=>r.score===k).length),n);return d}));
+  const rows=shown();
+  $('rows').replaceChildren(...rows.map(r=>{const tr=el('tr'),t=el('span',(N[r.score]||[r.score])[0],'tag'),td=el('td');if(N[r.score])t.style.cssText=`color:${N[r.score][1]};background:${N[r.score][2]}`;td.append(t);const n=el('td',r.client),c=el('td',r.comment,'c');n.dir=c.dir='auto';tr.append(n,td,c,el('td',when(r.at)));return tr}));
+  $('msg').textContent=rows.length?'':'No answers yet.';
+}
+async function load(){
+  $('msg').textContent='Loading…';
+  try{
+    const r=await fetch('/api/ratings',{headers:{'x-admin-password':pw},cache:'no-store'});
+    if(r.status===401||r.status===403){$('msg').textContent='That password is not correct.';return}
+    const d=await r.json();if(!d.ok)throw 0;
+    if(!d.experience){$('msg').textContent='The updated ratings.js is not live yet. Upload it, wait a minute and try again.';return}
+    data=d.experience.map(x=>({client:x.client||'',score:x.score||'',at:x.ratedAt||'',comment:((d.experienceComments||{})[x.client]||{}).comment||''}));
+    $('login').hidden=true;$('res').hidden=false;draw();
+  }catch(e){$('msg').textContent='The answers could not be loaded. Please try again.'}
+}
+$('login').addEventListener('submit',e=>{e.preventDefault();pw=$('pw').value;load()});
+$('ref').addEventListener('click',load);$('flt').addEventListener('change',draw);
+$('csv').addEventListener('click',()=>{
+  const q=v=>{v=String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  const t='\ufeff'+[['Company','Rating','Feedback','Date'],...shown().map(r=>[r.client,(N[r.score]||[r.score])[0],r.comment,when(r.at)])].map(a=>a.map(q).join(',')).join('\r\n');
+  const a=el('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download='KABi_2026_experience_answers.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+});
+const mail=()=>$('mail').innerHTML.replaceAll('CLIENTNAME',encodeURIComponent($('cl').value.trim()).replace(/'/g,'%27'));
+$('cl').addEventListener('input',()=>{$('cp').disabled=!$('cl').value.trim();$('prev').innerHTML=mail()});
+$('prev').innerHTML=mail();
+$('cp').addEventListener('click',async()=>{const n=$('cl').value.trim();
+  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([mail()],{type:'text/html'}),'text/plain':new Blob(['Rate your 2026 experience'],{type:'text/plain'})})]);$('cmsg').textContent='Copied the email for '+n+'. Send it only to '+n+'.'}
+  catch(e){$('cmsg').textContent='Copying was blocked. Please try again in Chrome or Edge.'}});
+}</script></body></html>
