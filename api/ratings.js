@@ -10,6 +10,8 @@
 //     comments:  { client: {...} },          // onboarding comments (back-compat)
 //     nps:       [...],                       // NPS ratings
 //     npsComments: { client: {...} },         // NPS comments
+//     experience: [...],                      // 2026 experience survey
+//     experienceComments: { client: {...} },
 //     all:       [...]                        // every rating, any metric
 //   }
 //
@@ -54,6 +56,7 @@ module.exports = async function handler(req, res) {
 
     var onboarding = dedupAll.filter(function (x) { return (x.metric || 'onboarding_effort') === 'onboarding_effort'; });
     var nps = dedupAll.filter(function (x) { return x.metric === 'nps'; });
+    var experience = dedupAll.filter(function (x) { return x.metric === 'experience_2026'; });
 
     // Build a lookup of each client's latest rating time per metric,
     // so a comment only counts if it belongs to that current rating (not an old one).
@@ -70,6 +73,7 @@ module.exports = async function handler(req, res) {
     const cRaw = (cData && cData.result) ? cData.result : [];
     var comments = {};      // onboarding
     var npsComments = {};   // nps
+    var experienceComments = {};   // 2026 experience survey
     for (var k = 0; k < cRaw.length; k++) {
       try {
         var cm = JSON.parse(cRaw[k]);
@@ -85,6 +89,8 @@ module.exports = async function handler(req, res) {
 
         if (mm === 'nps') {
           if (!npsComments[cm.client]) npsComments[cm.client] = { comment: cm.comment || '', score: cm.score || '', at: cm.at || '' };
+        } else if (mm === 'experience_2026') {
+          if (!experienceComments[cm.client]) experienceComments[cm.client] = { comment: cm.comment || '', score: cm.score || '', at: cm.at || '' };
         } else {
           if (!comments[cm.client]) comments[cm.client] = { comment: cm.comment || '', score: cm.score || '', at: cm.at || '' };
         }
@@ -98,6 +104,8 @@ module.exports = async function handler(req, res) {
       comments: comments,
       nps: nps,
       npsComments: npsComments,
+      experience: experience,
+      experienceComments: experienceComments,
       all: dedupAll
     });
   } catch (err) {
