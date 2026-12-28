@@ -7,11 +7,16 @@
 // POST /api/preferences { client, ...answers }  -> saves
 // ============================================================
 
+var auth = require('./_auth');
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-password');
   if (req.method === 'OPTIONS') return res.status(200).end();
+
+  // Clients may submit the form (POST). Reading or deleting answers needs the admin password.
+  if ((req.method !== 'POST' || (req.query && req.query.action === 'delete')) && !auth.check(req, res)) return;
 
   var url = process.env.KV_REST_API_URL;
   var token = process.env.KV_REST_API_TOKEN;
