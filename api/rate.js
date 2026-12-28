@@ -10,10 +10,10 @@
 // The follow-up form posts the comment to /api/feedback.
 //
 // ALSO handles the 2026 experience survey (metric = "experience_2026").
-//   The client opens /2026?CODE-1 (public/2026/index.html). Nothing is saved then,
-//   because email security scanners open links automatically.
+//   The client opens /2026.html?CODE-1 (public/2026.html). Opening the link alone saves nothing,
+//   the page itself sends the answer once it is visible (helps against email link scanners).
 //   GET  /api/rate?survey=CODE                     -> { ok } is this link valid?
-//   POST /api/rate  { code, score, comment }       -> saves when the client presses Send
+//   POST /api/rate  { code, score, comment }       -> saves the answer
 //   CODE is private to one client. It is created by /api/ratings (admin only).
 //   scores: excellent | enhance | unsatisfied
 // ============================================================
@@ -203,6 +203,13 @@ async function saveExperience(req, res) {
     }
     var client = await clientForCode(body.code);
     if (!client) return res.status(403).json({ ok: false, error: 'invalid link' });
+
+    // Opening the same link again must not hide a reason the client already wrote.
+    if (!one(body.comment)) {
+      var before = (await redis('/pipeline', [['GET', 'rating:' + client + ':' + EXP_METRIC]]))[0].result;
+      try { before = JSON.parse(before); } catch (e) { before = null; }
+      if (before && before.score === score && !before.editedAt) return res.status(200).json({ ok: true });
+    }
 
     // Same time on both records, so /api/ratings keeps them together.
     var now = new Date().toISOString();
