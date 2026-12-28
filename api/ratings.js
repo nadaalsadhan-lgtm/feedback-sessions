@@ -33,17 +33,21 @@ module.exports = async function handler(req, res) {
   const authToken = process.env.KV_REST_API_TOKEN;
   if (!url || !authToken) return res.status(500).json({ ok: false, error: 'KV env vars not set' });
 
-  // ---- private link for the 2026 experience survey (admin only) ----
-  // POST { action: 'survey_link', client } -> { ok, code }. One client keeps one code.
+  // ---- 2026 experience survey (admin only) ----
+  // POST { action: 'survey_link',   client }                 -> { ok, code }. One client keeps one code.
+  // POST { action: 'survey_edit',   client, score, comment } -> corrects that client's answer
+  // POST { action: 'survey_delete', client }                 -> deletes that client's answer
+  // Edit and delete only touch metric "experience_2026", never onboarding or NPS.
   if (req.method === 'POST') {
     try {
       var body = req.body;
       if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
       body = body || {};
       var who = String(body.client || '').trim().slice(0, 200);
-      if (body.action !== 'survey_link' || !who) return res.status(400).json({ ok: false, error: 'missing client' });
-      var send = async function (commands) {
-        var r = await fetch(url + '/pipeline', {
+      var action = body.action;
+      if (['survey_link', 'survey_edit', 'survey_delete'].indexOf(action) < 0 || !who) return res.status(400).json({ ok: false, error: 'missing client' });
+      var send = async function (commands, together) {
+        var r = await fetch(url + (together ? '/multi-exec' : '/pipeline'), {
           method: 'POST',
           headers: { Authorization: 'Bearer ' + authToken, 'Content-Type': 'application/json' },
           body: JSON.stringify(commands)
@@ -52,6 +56,50 @@ module.exports = async function handler(req, res) {
         if (!r.ok || !Array.isArray(out) || out.some(function (x) { return x.error; })) throw new Error('storage error');
         return out;
       };
+
+      if (action !== 'survey_link') {
+        var METRIC = 'experience_2026';
+        var values = { excellent: 3, enhance: 2, unsatisfied: 1 };
+        if (action === 'survey_edit' && !Object.prototype.hasOwnProperty.call(values, body.score)) {
+          return res.status(400).json({ ok: false, error: 'invalid rating' });
+        }
+        var logs = await send([['LRANGE', 'ratings:log', 0, -1], ['LRANGE', 'comments:log', 0, -1]]);
+        var mine = function (raw) {
+          try { var x = JSON.parse(raw); return x.client === who && x.metric === METRIC; } catch (e) { return false; }
+        };
+        var oldRatings = logs[0].result.filter(mine);
+        var oldComments = logs[1].result.filter(mine);
+        if (!oldRatings.length) return res.status(404).json({ ok: false, error: 'answer not found' });
+
+        var changes = [];
+        oldRatings.forEach(function (raw) { changes.push(['LREM', 'ratings:log', 0, raw]); });
+        oldComments.forEach(function (raw) { changes.push(['LREM', 'comments:log', 0, raw]); });
+        var ratingKey = 'rating:' + who + ':' + METRIC;
+        var commentKey = 'comment:' + who + ':' + METRIC;
+        changes.push(['DEL', ratingKey], ['DEL', commentKey]);
+
+        if (action === 'survey_edit') {
+          var record = JSON.parse(oldRatings[0]); // newest first
+          // Keep what the client really chose, so a correction is never mistaken for their own answer.
+          if (!record.originalScore) record.originalScore = record.score;
+          record.score = body.score;
+          record.value = values[body.score];
+          record.editedAt = new Date().toISOString();
+          var newRating = JSON.stringify(record);
+          changes.push(['SET', ratingKey, newRating], ['LPUSH', 'ratings:log', newRating]);
+          var text = String(body.comment || '').trim().slice(0, 2000);
+          if (text) {
+            var newComment = JSON.stringify({
+              client: who, product: record.product || '', metric: METRIC, score: body.score,
+              token: who, comment: text, at: record.ratedAt
+            });
+            changes.push(['SET', commentKey, newComment], ['LPUSH', 'comments:log', newComment]);
+          }
+        }
+        await send(changes, true); // all of it, or none of it
+        return res.status(200).json({ ok: true });
+      }
+
       var letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
       var fresh = '';
       while (fresh.length < 10) fresh += letters[require('crypto').randomInt(letters.length)];
