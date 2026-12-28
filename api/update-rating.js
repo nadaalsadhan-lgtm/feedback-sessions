@@ -16,12 +16,17 @@
 
 var ONB_VALUE = { easy: 3, neutral: 2, difficult: 1 };
 
+var auth = require('./_auth');
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-password');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only' });
+
+  // admin only
+  if (!auth.check(req, res)) return;
 
   var url = process.env.KV_REST_API_URL;
   var authToken = process.env.KV_REST_API_TOKEN;
