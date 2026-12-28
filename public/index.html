@@ -522,6 +522,9 @@ html[lang="ar"] .voice-timer { text-align:left; }
   <!-- NPS SUMMARY (from email 0-10 links, stored in Upstash) -->
   <div id="npsSummary"></div>
 
+  <!-- 2026 EXPERIENCE SURVEY (one-click email, stored in Upstash) -->
+  <div id="experienceSummary"></div>
+
   <div id="analyticsBody">
     <div class="empty-state"><div class="empty-state-icon">📋</div><p data-en="No sessions recorded yet.<br>Complete and save your first session to see analytics." data-ar="لا توجد جلسات مسجلة بعد.<br>أكمل وحفظ جلستك الأولى لعرض التحليلات.">No sessions recorded yet.<br>Complete and save your first session to see analytics.</p></div>
   </div>
@@ -1346,7 +1349,7 @@ function showView(v) {
   document.getElementById('view-'+v).classList.add('active');
   const tabMap = {select:0, session:1, clients:2, analytics:3};
   document.querySelectorAll('.nav-tab')[tabMap[v] ?? 0]?.classList.add('active');
-  if (v === 'analytics') { renderAnalytics(); renderOnboardingRatings(); renderNpsSummary(); }
+  if (v === 'analytics') { renderAnalytics(); renderOnboardingRatings(); renderNpsSummary(); renderExperienceSummary(); }
   if (v === 'clients') renderClientsDirectory();
   if (v === 'session') document.getElementById('view-session').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -2335,6 +2338,10 @@ function openClientPage(name, group) {
   h += '<div class="fb-block">' + cpHead('📣','var(--accent-inviews-light)', 'NPS', '')
     + '<div id="cp-nps"><div style="color:var(--ink-light);font-size:13px;">' + T.loading + '</div></div></div>';
 
+  // 2026 experience survey block
+  h += '<div class="fb-block">' + cpHead('💬','var(--accent-inviews-light)', (_ia?'تجربة 2026':'2026 Experience'), '')
+    + '<div id="cp-experience"><div style="color:var(--ink-light);font-size:13px;">' + T.loading + '</div></div></div>';
+
   // Training block (placeholder)
   h += '<div class="fb-block">' + cpHead('🎓','var(--accent-both-light)', (_ia?'التدريب':'Training'), '')
     + '<div style="color:var(--ink-light);font-size:13px;">' + T.comingSoon + '</div></div>';
@@ -2358,6 +2365,7 @@ function openClientPage(name, group) {
       var box = document.getElementById('cp-onboarding');
       // render NPS regardless of whether onboarding exists
       renderClientNps(data, target, _ia, T);
+      renderClientExperience(data, target, _ia, T);
 
       if (!rt) {
         box.innerHTML = '<div style="color:var(--ink-light);font-size:13px;padding:.25rem 0;">' + T.noOnb + '</div>';
@@ -2377,6 +2385,8 @@ function openClientPage(name, group) {
     .catch(function () {
       var box = document.getElementById('cp-onboarding');
       if (box) box.innerHTML = '<div style="color:var(--ink-light);font-size:13px;">' + T.noOnb + '</div>';
+      var expBox = document.getElementById('cp-experience');
+      if (expBox && expBox.textContent === T.loading) expBox.innerHTML = '<div style="color:var(--danger);font-size:13px;">' + (_ia ? 'تعذّر تحميل الإجابة.' : 'Could not load the answer.') + '</div>';
     });
 
   // --- In-app feedback sessions for this client (from localStorage) ---
@@ -2768,6 +2778,76 @@ function importFireflies(id, clientName, btn) {
       }); }, 700);
     })
     .catch(function (e) { btn.disabled = false; btn.textContent = (_ia?'استيراد':'Import'); alert((_ia?'فشل الاستيراد: ':'Import failed: ') + e.message); });
+}
+
+// ─── 2026 EXPERIENCE SURVEY ──────────────────────────────────────────────────
+// Answers come from the one-click email and are read from /api/ratings.
+// Editing, deleting, exporting and preparing emails happen on /experience-2026.html.
+function expInfo(_ia) {
+  return {
+    excellent:   { label: _ia ? 'ممتازة' : 'Excellent', cls: 'score-hi' },
+    enhance:     { label: _ia ? 'تحتاج إلى تحسين' : 'Needs enhancement', cls: 'score-mid' },
+    unsatisfied: { label: _ia ? 'غير راضٍ' : 'Not satisfied', cls: 'score-lo' }
+  };
+}
+function expEsc(v) {
+  return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function expLink(_ia) {
+  return '<div style="margin-top:12px;"><a href="/experience-2026.html" target="_blank" rel="noopener" style="font-size:13px;color:var(--accent-inviews);">'
+    + (_ia ? 'فتح صفحة الاستبيان (تعديل، حذف، تصدير)' : 'Open the survey page (edit, delete, export)') + '</a></div>';
+}
+function expTable(list, comments, _ia, withClient) {
+  var info = expInfo(_ia);
+  var h = '<div style="overflow-x:auto;"><table class="sessions-table"><thead><tr>'
+    + (withClient ? '<th>' + (_ia?'العميل':'Client') + '</th>' : '')
+    + '<th>' + (_ia?'التقييم':'Rating') + '</th><th>' + (_ia?'ملاحظات':'Feedback') + '</th><th>' + (_ia?'التاريخ':'When') + '</th></tr></thead><tbody>';
+  list.forEach(function (rt) {
+    var i = info[rt.score] || { label: rt.score, cls: '' };
+    var cm = comments[rt.client] && comments[rt.client].comment ? comments[rt.client].comment : '';
+    var when = rt.ratedAt ? new Date(rt.ratedAt).toLocaleDateString(_ia?'ar-SA':'en-GB',{day:'numeric',month:'short',year:'numeric'}) : '—';
+    var note = rt.originalScore && rt.originalScore !== rt.score
+      ? '<div style="font-size:12px;color:var(--ink-mid);margin-top:4px;">' + (_ia?'معدّل. اختيار العميل: ':'Edited. Client chose: ') + expEsc((info[rt.originalScore] || {}).label || rt.originalScore) + '</div>' : '';
+    h += '<tr>' + (withClient ? '<td>' + expEsc(rt.client) + '</td>' : '')
+      + '<td><span class="score-badge ' + i.cls + '" style="width:auto;padding:0 10px;white-space:nowrap;">' + expEsc(i.label) + '</span>' + note + '</td>'
+      + '<td style="font-size:12px;color:var(--ink-mid);">' + (cm ? expEsc(cm) : '—') + '</td>'
+      + '<td style="font-size:12px;color:var(--ink-light);">' + when + '</td></tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+
+// One client's answer (client page)
+function renderClientExperience(data, target, _ia) {
+  var box = document.getElementById('cp-experience');
+  if (!box) return;
+  var mine = ((data && data.experience) || []).filter(function (x) { return (x.client || '').trim().toLowerCase() === target; }).slice(0, 1);
+  box.innerHTML = mine.length
+    ? expTable(mine, data.experienceComments || {}, _ia, false) + expLink(_ia)
+    : '<div style="color:var(--ink-light);font-size:13px;padding:.25rem 0;">' + (_ia ? 'لم يُجب العميل على الاستبيان بعد.' : 'No survey answer yet.') + '</div>';
+}
+
+// All answers (Analytics)
+function renderExperienceSummary() {
+  var box = document.getElementById('experienceSummary');
+  if (!box) return;
+  var _ia = currentLang === 'ar';
+  fetch('/api/ratings').then(function (r) { return r.json(); }).then(function (data) {
+    if (!data || !data.ok) throw new Error((data && data.error) || '');
+    var list = data.experience || [], info = expInfo(_ia);
+    var h = '<div class="fb-block">' + cpHead('💬', 'var(--accent-inviews-light)', (_ia ? 'تجربة العملاء 2026' : '2026 Client Experience'),
+      list.length + ' ' + (_ia ? 'رد' : (list.length === 1 ? 'response' : 'responses')));
+    if (list.length) {
+      h += '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:1rem;">' + Object.keys(info).map(function (k) {
+        var n = list.filter(function (x) { return x.score === k; }).length;
+        return '<span class="score-badge ' + info[k].cls + '" style="width:auto;height:auto;padding:8px 14px;">' + info[k].label + ': ' + n + '</span>';
+      }).join('') + '</div>' + expTable(list, data.experienceComments || {}, _ia, true);
+    } else {
+      h += '<div style="color:var(--ink-light);font-size:13px;">' + (_ia ? 'لا توجد إجابات بعد.' : 'No survey answers yet.') + '</div>';
+    }
+    box.innerHTML = h + expLink(_ia) + '</div>';
+  }).catch(function () {
+    box.innerHTML = '<div class="fb-block" style="color:var(--danger);font-size:13px;">' + (_ia ? 'تعذّر تحميل إجابات استبيان 2026.' : 'Could not load the 2026 survey answers.') + '</div>';
+  });
 }
 
 // Renders the NPS section on a client page (called from openClientPage's fetch).
