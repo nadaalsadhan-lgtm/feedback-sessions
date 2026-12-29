@@ -82,9 +82,15 @@ module.exports = async function handler(req, res) {
         if (action === 'survey_delete') changes.push(['DEL', ratingKey], ['DEL', commentKey]);
 
         if (action === 'survey_edit') {
-          var record = JSON.parse(oldRatings[0]); // newest first
+          // Newest answer that a person gave. Without one, this is a first answer entered by the team.
+          var written = {};
+          oldComments.forEach(function (raw) { written[JSON.parse(raw).at] = true; });
+          var real = oldRatings.map(function (raw) { return JSON.parse(raw); })
+            .filter(function (x) { return x.confirmed || x.editedAt || written[x.ratedAt]; })[0];
+          var record = real || JSON.parse(oldRatings[0]);
+          if (!real) { record.originalScore = ''; record.enteredByTeam = true; record.ratedAt = new Date().toISOString(); }
           // Keep what the client really chose, so a correction is never mistaken for their own answer.
-          if (!record.originalScore) record.originalScore = record.score;
+          if (!record.originalScore && !record.enteredByTeam) record.originalScore = record.score;
           record.score = body.score;
           record.value = values[body.score];
           record.editedAt = new Date().toISOString();
@@ -172,30 +178,51 @@ module.exports = async function handler(req, res) {
       } catch (e) {}
     }
 
-    // ---- 2026 survey: a corrected answer carries its own note ----
-    experience.forEach(function (x) {
-      if (!x.editedAt || typeof x.comment !== 'string') return;
-      if (x.comment) experienceComments[x.client] = { comment: x.comment, score: x.score, at: x.ratedAt };
-      else delete experienceComments[x.client];
-    });
-
-    // ---- 2026 survey: every answer the client gave, oldest first ----
-    // Listed only for clients who changed their answer. Our own corrections are not included.
-    var experienceHistory = {};
+    // ---- 2026 survey ----
+    // Until 29 Dec 2026 an answer was saved as soon as its link opened. Email security systems
+    // open every link, so those records are not answers. An answer counts only if the client
+    // pressed Confirm, wrote a reason, or the team entered it. The rest are listed separately.
     var notes = {};
     cRaw.forEach(function (raw) {
       try { var c = JSON.parse(raw); if (c.metric === 'experience_2026') notes[c.client + '|' + c.at] = c.comment || ''; } catch (e) {}
     });
-    for (var h = parsed.length - 1; h >= 0; h--) {
-      var v = parsed[h];
-      if (v.metric !== 'experience_2026' || v.editedAt || !v.client) continue;
+    var votes = parsed.filter(function (x) { return x.metric === 'experience_2026' && x.client; }); // newest first
+    var counts = function (x) { return !!(x.confirmed || x.editedAt || notes[x.client + '|' + x.ratedAt]); };
+    var found = {};
+    experience = votes.filter(function (x) {
+      if (found[x.client] || !counts(x)) return false;
+      return (found[x.client] = true);
+    });
+
+    // Every answer the client gave, oldest first. Listed only if they changed it.
+    var experienceHistory = {};
+    votes.slice().reverse().forEach(function (v) {
+      if (v.editedAt || !counts(v)) return;
       var steps = experienceHistory[v.client] = experienceHistory[v.client] || [];
       var last = steps[steps.length - 1];
       var why = notes[v.client + '|' + v.ratedAt] || '';
-      if (last && last.score === v.score) { if (why) last.comment = why; } // same answer again, e.g. a reason was added
+      if (last && last.score === v.score) { if (why) last.comment = why; }
       else steps.push({ score: v.score, at: v.ratedAt, comment: why });
-    }
+    });
+
+    experienceComments = {};
+    experience.forEach(function (x) {
+      var steps = experienceHistory[x.client] || [];
+      var text = x.editedAt
+        ? (typeof x.comment === 'string' ? x.comment : notes[x.client + '|' + x.ratedAt] || '')
+        : (steps.length ? steps[steps.length - 1].comment : '');
+      if (text) experienceComments[x.client] = { comment: text, score: x.score, at: x.ratedAt };
+    });
     Object.keys(experienceHistory).forEach(function (k) { if (experienceHistory[k].length < 2) delete experienceHistory[k]; });
+
+    // Links that were opened without a confirmed answer.
+    var experienceUnconfirmed = [];
+    var listed = {};
+    votes.forEach(function (x) {
+      if (found[x.client]) return;
+      if (!listed[x.client]) experienceUnconfirmed.push(listed[x.client] = { client: x.client, score: x.score, at: x.ratedAt, opens: [] });
+      listed[x.client].opens.unshift({ score: x.score, at: x.ratedAt });
+    });
 
     return res.status(200).json({
       ok: true,
@@ -207,6 +234,7 @@ module.exports = async function handler(req, res) {
       experience: experience,
       experienceComments: experienceComments,
       experienceHistory: experienceHistory,
+      experienceUnconfirmed: experienceUnconfirmed,
       all: dedupAll
     });
   } catch (err) {
