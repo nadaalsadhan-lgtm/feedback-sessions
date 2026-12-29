@@ -10,7 +10,7 @@ button{font:inherit;font-weight:bold;min-height:46px;border:0;border-radius:23px
 :focus-visible{outline:3px solid #1EAFD9;outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.msg{font-weight:bold;min-height:1.6em;margin:10px 0 0}
 #tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}#tot div{border-radius:18px;padding:14px 18px;font-weight:bold}#tot b{display:block;font-size:34px;line-height:1.2}
 #res table{width:100%;border-collapse:collapse;margin-top:16px}th{background:#216AB1;color:#fff;text-align:start}#res th,#res td{padding:10px 12px;vertical-align:top;border-bottom:1px solid #D5DFE9}td.c{white-space:pre-wrap;overflow-wrap:anywhere}
-button.s{min-height:44px;padding:4px 16px;background:#fff;color:#216AB1;border:2px solid #216AB1}button.d{color:#A3182B;border-color:#A3182B}.act{display:flex;gap:8px;flex-wrap:wrap}.note{display:block;font-size:14px;margin-top:4px}
+button.s{min-height:44px;padding:4px 16px;background:#fff;color:#216AB1;border:2px solid #216AB1}button.d{color:#A3182B;border-color:#A3182B}.act{display:flex;gap:8px;flex-wrap:wrap}.note+details,.tag+details{margin-top:8px}details summary{cursor:pointer;font-weight:bold;color:#216AB1;min-height:28px}details ol{margin:6px 0 0;padding-inline-start:20px}details li{margin-bottom:8px;overflow-wrap:anywhere}.note{display:block;font-size:14px;margin-top:4px}
 dialog{border:0;border-radius:22px;padding:26px;width:min(480px,calc(100vw - 32px));color:#000;box-shadow:0 12px 50px #0005}dialog::backdrop{background:#1b154a99}dialog h2{overflow-wrap:anywhere}dialog label{margin-top:14px}dialog select,dialog textarea{max-width:none;width:100%}textarea{font:inherit;min-height:110px;border:2px solid #9FB4C9;border-radius:12px;padding:10px 12px;resize:vertical;display:block}dialog .row{margin-top:20px}#delgo{background:#A3182B}
 .tag{display:inline-block;border-radius:14px;padding:2px 12px;font-weight:bold}#prev{border:1px solid #D5DFE9;border-radius:18px;padding:8px;margin-top:16px;max-width:660px}[hidden]{display:none!important}
 @media(max-width:640px){#res thead{display:none}#res tr{display:block;padding:10px 0;border-bottom:2px solid #D5DFE9}#res td{display:block;border:0;padding:3px 0}}
@@ -32,7 +32,7 @@ dialog{border:0;border-radius:22px;padding:26px;width:min(480px,calc(100vw - 32p
 <label for="eds">Rating</label><select id="eds"><option value="excellent">Excellent</option><option value="enhance">Needs enhancement</option><option value="unsatisfied">Not satisfied</option></select>
 <label for="edc">Feedback or note</label><textarea id="edc" dir="auto" maxlength="2000"></textarea>
 <p class="msg" id="edm" role="alert"></p><div class="row"><button id="edgo">Save changes</button><button type="button" class="s" data-x>Cancel</button></div></form></dialog>
-<dialog id="del" aria-labelledby="delh"><form id="delf"><h2 id="delh"></h2><p>This deletes their rating and feedback for good. Their email link will still work, so they can answer again.</p>
+<dialog id="del" aria-labelledby="delh"><form id="delf"><h2 id="delh"></h2><p>This deletes their answer, feedback and history of changes for good. Their email link will still work, so they can answer again.</p>
 <p class="msg" id="delm" role="alert"></p><div class="row"><button id="delgo">Delete answer</button><button type="button" class="s" data-x>Cancel</button></div></form></dialog>
 <template id="mail"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:20px 10px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
@@ -52,6 +52,8 @@ function draw(){
   const rows=shown();
   $('rows').replaceChildren(...rows.map(r=>{const tr=el('tr'),t=el('span',(N[r.score]||[r.score])[0],'tag'),td=el('td');if(N[r.score])t.style.cssText=`color:${N[r.score][1]};background:${N[r.score][2]}`;td.append(t);const n=el('td',r.client),c=el('td',r.comment,'c');n.dir=c.dir='auto';
     if(r.edited)td.append(el('span',r.first&&r.first!==r.score?'Edited. Client chose: '+(N[r.first]||[r.first])[0]:'Edited','note'));
+    if(r.hist.length>1){const d=el('details'),ol=el('ol');d.append(el('summary','Client changed their answer'),ol);
+      r.hist.forEach(h=>{const li=el('li');li.append(el('strong',(N[h.score]||[h.score])[0]),el('span',when(h.at),'note'));if(h.comment){const q=el('span',h.comment,'note');q.dir='auto';li.append(q)}ol.append(li)});td.append(d)}
     const act=el('div',null,'act'),e=el('button','Edit','s'),x=el('button','Delete','s d'),at=el('td');e.type=x.type='button';e.setAttribute('aria-label','Edit '+r.client);x.setAttribute('aria-label','Delete '+r.client);
     e.addEventListener('click',()=>{cur=r;$('edh').textContent=r.client;$('eds').value=r.score;$('edc').value=r.comment;$('edm').textContent='';$('ed').showModal()});
     x.addEventListener('click',()=>{cur=r;$('delh').textContent='Delete the answer from '+r.client+'?';$('delm').textContent='';$('del').showModal()});
@@ -65,7 +67,7 @@ async function load(){
     if(r.status===401||r.status===403){$('msg').textContent='That password is not correct.';return}
     const d=await r.json();if(!d.ok)throw 0;
     if(!d.experience){$('msg').textContent='The updated ratings.js is not live yet. Upload it, wait a minute and try again.';return}
-    data=d.experience.map(x=>({client:x.client||'',edited:x.editedAt||'',first:x.originalScore||'',score:x.score||'',at:x.ratedAt||'',comment:((d.experienceComments||{})[x.client]||{}).comment||''}));
+    data=d.experience.map(x=>({client:x.client||'',edited:x.editedAt||'',first:x.originalScore||'',hist:(d.experienceHistory||{})[x.client]||[],score:x.score||'',at:x.ratedAt||'',comment:((d.experienceComments||{})[x.client]||{}).comment||''}));
     $('login').hidden=true;$('res').hidden=false;draw();ready();
   }catch(e){$('msg').textContent='The answers could not be loaded. Please try again.'}
 }
@@ -94,7 +96,7 @@ function xlsx(rows){
     'xl/workbook.xml':`${H}<workbook xmlns="${M}" xmlns:r="${O}"><sheets><sheet name="Answers" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     'xl/_rels/workbook.xml.rels':`${H}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${O}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${O}/styles" Target="styles.xml"/></Relationships>`,
     'xl/styles.xml':`${H}<styleSheet xmlns="${M}"><numFmts count="1"><numFmt numFmtId="164" formatCode="d\\ mmm\\ yyyy\\ hh:mm"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF216AB1"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
-    'xl/worksheets/sheet1.xml':`${H}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="32" customWidth="1"/><col min="2" max="2" width="22" customWidth="1"/><col min="3" max="3" width="60" customWidth="1"/><col min="4" max="4" width="22" customWidth="1"/><col min="5" max="5" width="30" customWidth="1"/></cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}">${r.map((v,c)=>cell(v,c,i)).join('')}</row>`).join('')}</sheetData><autoFilter ref="A1:E${rows.length}"/></worksheet>`};
+    'xl/worksheets/sheet1.xml':`${H}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="32" customWidth="1"/><col min="2" max="2" width="22" customWidth="1"/><col min="3" max="3" width="60" customWidth="1"/><col min="4" max="4" width="22" customWidth="1"/><col min="5" max="5" width="30" customWidth="1"/><col min="6" max="6" width="60" customWidth="1"/></cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}">${r.map((v,c)=>cell(v,c,i)).join('')}</row>`).join('')}</sheetData><autoFilter ref="A1:F${rows.length}"/></worksheet>`};
   const T=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0}),crc=b=>{let c=~0;for(const y of b)c=T[(c^y)&255]^(c>>>8);return ~c>>>0};
   const num=(...p)=>{const b=[];p.forEach(([v,n])=>{for(let i=0;i<n;i++)b.push(v>>>(8*i)&255)});return new Uint8Array(b)};
   const out=[],dir=[];let pos=0,size=0,n=0;
@@ -104,7 +106,7 @@ function xlsx(rows){
 }
 $('csv').addEventListener('click',()=>{
   const name=k=>(N[k]||[k])[0],rows=shown();if(!rows.length){$('msg').textContent='There are no answers to export.';return}
-  const a=el('a');a.href=URL.createObjectURL(xlsx([['Company','Rating','Feedback','Date','Client chose, if edited'],...rows.map(r=>[r.client,name(r.score),r.comment,new Date(r.at),r.edited?name(r.first):''])]));
+  const a=el('a');a.href=URL.createObjectURL(xlsx([['Company','Rating','Feedback','Date','Client chose, if edited','Answer changes'],...rows.map(r=>[r.client,name(r.score),r.comment,new Date(r.at),r.edited?name(r.first):'',r.hist.length>1?r.hist.map((h,i)=>(i+1)+'. '+name(h.score)+' ('+when(h.at)+')'+(h.comment?': '+h.comment:'')).join('\n'):''])]));
   a.download='KABi_2026_experience_answers.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 });
 let code='',who='';
