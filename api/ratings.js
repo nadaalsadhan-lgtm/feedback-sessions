@@ -72,11 +72,14 @@ module.exports = async function handler(req, res) {
         if (!oldRatings.length) return res.status(404).json({ ok: false, error: 'answer not found' });
 
         var changes = [];
-        oldRatings.forEach(function (raw) { changes.push(['LREM', 'ratings:log', 0, raw]); });
-        oldComments.forEach(function (raw) { changes.push(['LREM', 'comments:log', 0, raw]); });
+        // Delete removes everything. Edit only replaces an earlier correction, so the client's own answers stay in the history.
+        oldRatings.forEach(function (raw) {
+          if (action === 'survey_delete' || JSON.parse(raw).editedAt) changes.push(['LREM', 'ratings:log', 0, raw]);
+        });
+        if (action === 'survey_delete') oldComments.forEach(function (raw) { changes.push(['LREM', 'comments:log', 0, raw]); });
         var ratingKey = 'rating:' + who + ':' + METRIC;
         var commentKey = 'comment:' + who + ':' + METRIC;
-        changes.push(['DEL', ratingKey], ['DEL', commentKey]);
+        if (action === 'survey_delete') changes.push(['DEL', ratingKey], ['DEL', commentKey]);
 
         if (action === 'survey_edit') {
           var record = JSON.parse(oldRatings[0]); // newest first
@@ -85,16 +88,9 @@ module.exports = async function handler(req, res) {
           record.score = body.score;
           record.value = values[body.score];
           record.editedAt = new Date().toISOString();
+          record.comment = String(body.comment || '').trim().slice(0, 2000);
           var newRating = JSON.stringify(record);
           changes.push(['SET', ratingKey, newRating], ['LPUSH', 'ratings:log', newRating]);
-          var text = String(body.comment || '').trim().slice(0, 2000);
-          if (text) {
-            var newComment = JSON.stringify({
-              client: who, product: record.product || '', metric: METRIC, score: body.score,
-              token: who, comment: text, at: record.ratedAt
-            });
-            changes.push(['SET', commentKey, newComment], ['LPUSH', 'comments:log', newComment]);
-          }
         }
         await send(changes, true); // all of it, or none of it
         return res.status(200).json({ ok: true });
@@ -176,6 +172,31 @@ module.exports = async function handler(req, res) {
       } catch (e) {}
     }
 
+    // ---- 2026 survey: a corrected answer carries its own note ----
+    experience.forEach(function (x) {
+      if (!x.editedAt || typeof x.comment !== 'string') return;
+      if (x.comment) experienceComments[x.client] = { comment: x.comment, score: x.score, at: x.ratedAt };
+      else delete experienceComments[x.client];
+    });
+
+    // ---- 2026 survey: every answer the client gave, oldest first ----
+    // Listed only for clients who changed their answer. Our own corrections are not included.
+    var experienceHistory = {};
+    var notes = {};
+    cRaw.forEach(function (raw) {
+      try { var c = JSON.parse(raw); if (c.metric === 'experience_2026') notes[c.client + '|' + c.at] = c.comment || ''; } catch (e) {}
+    });
+    for (var h = parsed.length - 1; h >= 0; h--) {
+      var v = parsed[h];
+      if (v.metric !== 'experience_2026' || v.editedAt || !v.client) continue;
+      var steps = experienceHistory[v.client] = experienceHistory[v.client] || [];
+      var last = steps[steps.length - 1];
+      var why = notes[v.client + '|' + v.ratedAt] || '';
+      if (last && last.score === v.score) { if (why) last.comment = why; } // same answer again, e.g. a reason was added
+      else steps.push({ score: v.score, at: v.ratedAt, comment: why });
+    }
+    Object.keys(experienceHistory).forEach(function (k) { if (experienceHistory[k].length < 2) delete experienceHistory[k]; });
+
     return res.status(200).json({
       ok: true,
       count: onboarding.length,
@@ -185,6 +206,7 @@ module.exports = async function handler(req, res) {
       npsComments: npsComments,
       experience: experience,
       experienceComments: experienceComments,
+      experienceHistory: experienceHistory,
       all: dedupAll
     });
   } catch (err) {
