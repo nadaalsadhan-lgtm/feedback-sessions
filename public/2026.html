@@ -12,7 +12,7 @@
 <div id="err" role="alert" hidden><p>Your answer was not saved.<br><span lang="ar" dir="rtl">لم يتم حفظ إجابتكم.</span></p><button id="again" type="button">Try again | حاول مرة أخرى</button></div>
 <div id="done" role="status" hidden><img id="face" alt="" width="84" height="84"><p id="said"></p><h1><span lang="ar" dir="rtl">شكرًا لكم، وصلتنا إجابتكم</span><br>Thank you, we received your answer</h1><form id="why" hidden><label for="c"><span lang="ar" dir="rtl">أخبرونا بالسبب (اختياري)</span><span>Tell us why (optional)</span></label>
 <textarea id="c" dir="auto" maxlength="2000"></textarea><p id="cerr" role="alert" hidden>لم يتم الإرسال، حاولوا مرة أخرى | Not sent, please try again</p><button id="send">إرسال | Send</button></form>
-<p id="got" role="status" hidden><span lang="ar" dir="rtl">وصلتنا ملاحظاتكم، شكرًا لكم</span><br>We received your feedback, thank you</p><button id="chg" type="button">Change my answer | تغيير الإجابة</button></div>
+<p id="got" role="status" hidden><span lang="ar" dir="rtl">وصلتنا ملاحظاتكم، شكرًا لكم</span><br>We received your feedback, thank you</p></div>
 <div id="bad" role="alert" hidden><h1><span lang="ar" dir="rtl">هذا الرابط غير صالح. يرجى الرد على بريدنا.</span><br>This link is not valid. Please reply to our email.</h1></div>
 <noscript><p>Please reply to our email with your answer.</p></noscript></main>
 <script>{
@@ -34,11 +34,10 @@ async function save(){
 inputs.forEach((x,i)=>x.addEventListener('click',()=>{pick=String(i+1);save()}));
 // The vote is already saved. Writing a reason is optional.
 $('c').addEventListener('input',()=>$('send').disabled=!$('c').value.trim());$('send').disabled=true;
-$('why').addEventListener('submit',async e=>{e.preventDefault();const t=$('c').value.trim();if(!t||busy)return;busy=true;$('send').disabled=$('chg').disabled=true;$('cerr').hidden=true;
+$('why').addEventListener('submit',async e=>{e.preventDefault();const t=$('c').value.trim();if(!t||busy)return;busy=true;$('send').disabled=true;$('cerr').hidden=true;
   try{const r=await post(t);if(!r.ok||!(await r.json()).ok)throw 0;sent=t;$('why').hidden=true;$('got').hidden=false}catch(x){$('cerr').hidden=false}
-  busy=false;$('send').disabled=$('chg').disabled=false});
+  busy=false;$('send').disabled=false});
 $('again').addEventListener('click',save);
-$('chg').addEventListener('click',()=>{inputs.forEach((x,i)=>x.checked=String(i+1)===pick);show('f')});
 // Saves by itself, but only once the page is really on someone's screen:
 // this skips email security scanners that just open the link.
 let begun=false;
